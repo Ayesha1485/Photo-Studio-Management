@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customers - Photo Studios</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="menu"></div>
+
+  <main>
+    <h1>Customers</h1>
+    <p class="subtitle">Add, edit and delete customers, and see their past sales.</p>
+
+    <div id="message" class="message"></div>
+
+    <!-- Add / edit form -->
+    <div class="card">
+      <h2 id="form-title">Add customer</h2>
+      <form id="customer-form">
+        <input type="hidden" id="customer-id">
+        <div class="form-row">
+          <div class="field">
+            <label for="name">Name *</label>
+            <input id="name" required maxlength="100">
+          </div>
+          <div class="field">
+            <label for="number">Phone number *</label>
+            <input id="number" required maxlength="15" placeholder="03001234567">
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" maxlength="100">
+          </div>
+          <button type="submit" id="save-btn">Add</button>
+          <button type="button" id="cancel-btn" class="secondary hidden">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- List of customers -->
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">All customers</h2>
+        <input id="search" placeholder="Search by name or number">
+      </div>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th></th></tr>
+        </thead>
+        <tbody id="customer-rows"></tbody>
+      </table>
+    </div>
+
+    <!-- One customer's past sales (hidden until "History" is clicked) -->
+    <div class="card hidden" id="history-card">
+      <div class="toolbar">
+        <h2 style="margin:0" id="history-title">Sales history</h2>
+        <button class="secondary small" onclick="hideHistory()">Close</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Sale</th><th>Type</th><th>Service</th><th>Sale date</th><th>Event</th><th>Price</th></tr>
+        </thead>
+        <tbody id="history-rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    let customers = []; // the customers currently shown in the table
+
+    // Load customers from the server and draw the table
+    async function loadCustomers() {
+      const search = document.getElementById('search').value;
+      customers = await api('/api/customers?search=' + encodeURIComponent(search));
+      const rows = document.getElementById('customer-rows');
+      if (customers.length === 0) {
+        rows.innerHTML = '<tr><td colspan="5" class="empty">No customers found</td></tr>';
+        return;
+      }
+      rows.innerHTML = customers.map(c => `
+        <tr>
+          <td>${c.customer_id}</td>
+          <td>${escapeHtml(c.name)}</td>
+          <td>${escapeHtml(c.number)}</td>
+          <td>${escapeHtml(c.email) || '-'}</td>
+          <td class="actions">
+            <button class="secondary small" onclick="showHistory(${c.customer_id})">History</button>
+            <button class="secondary small" onclick="startEdit(${c.customer_id})">Edit</button>
+            <button class="danger" onclick="deleteCustomer(${c.customer_id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // Save the form: add a new customer, or update one being edited
+    document.getElementById('customer-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('customer-id').value;
+      const data = {
+        name:   document.getElementById('name').value.trim(),
+        number: document.getElementById('number').value.trim(),
+        email:  document.getElementById('email').value.trim(),
+      };
+      try {
+        if (id) {
+          await api('/api/customers/' + id, 'PUT', data);
+          showMessage('Customer updated');
+        } else {
+          await api('/api/customers', 'POST', data);
+          showMessage('Customer added');
+        }
+        resetForm();
+        loadCustomers();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    });
+
+    // Fill the form with a customer's details so they can be edited
+    function startEdit(id) {
+      const c = customers.find(x => x.customer_id === id);
+      document.getElementById('customer-id').value = c.customer_id;
+      document.getElementById('name').value = c.name;
+      document.getElementById('number').value = c.number;
+      document.getElementById('email').value = c.email || '';
+      document.getElementById('form-title').textContent = 'Edit customer #' + id;
+      document.getElementById('save-btn').textContent = 'Save changes';
+      document.getElementById('cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Empty the form and go back to "Add" mode
+    function resetForm() {
+      document.getElementById('customer-form').reset();
+      document.getElementById('customer-id').value = '';
+      document.getElementById('form-title').textContent = 'Add customer';
+      document.getElementById('save-btn').textContent = 'Add';
+      document.getElementById('cancel-btn').classList.add('hidden');
+    }
+    document.getElementById('cancel-btn').addEventListener('click', resetForm);
+
+    async function deleteCustomer(id) {
+      if (!confirm('Delete this customer?')) return;
+      try {
+        await api('/api/customers/' + id, 'DELETE');
+        showMessage('Customer deleted');
+        loadCustomers();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    }
+
+    // Show one customer's past sales under the table
+    async function showHistory(id) {
+      const c = customers.find(x => x.customer_id === id);
+      const sales = await api(`/api/customers/${id}/sales`);
+      document.getElementById('history-title').textContent = 'Sales history: ' + c.name;
+      document.getElementById('history-rows').innerHTML = sales.length === 0
+        ? '<tr><td colspan="6" class="empty">No sales yet</td></tr>'
+        : sales.map(s => `
+          <tr>
+            <td>#${s.sale_id}</td>
+            <td><span class="tag ${s.sale_type}">${s.sale_type}</span></td>
+            <td>${escapeHtml(s.service)}</td>
+            <td>${formatDate(s.sale_date)}</td>
+            <td>${s.event_date ? formatDate(s.event_date) + ', ' + s.time_of_day + ' at ' + escapeHtml(s.venue) : '-'}</td>
+            <td>${formatPrice(s.price)}</td>
+          </tr>`).join('');
+      const card = document.getElementById('history-card');
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function hideHistory() {
+      document.getElementById('history-card').classList.add('hidden');
+    }
+
+    // Search as the user types
+    document.getElementById('search').addEventListener('input', loadCustomers);
+
+    loadCustomers();
+  </script>
+</body>
+</html>
