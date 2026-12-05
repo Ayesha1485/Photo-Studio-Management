@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equipment - Photo Studios</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="menu"></div>
+
+  <main>
+    <h1>Equipment</h1>
+    <p class="subtitle">Add, edit and delete the cameras, lights and other gear the studio owns.</p>
+
+    <div id="message" class="message"></div>
+
+    <!-- Add / edit form -->
+    <div class="card">
+      <h2 id="form-title">Add equipment</h2>
+      <form id="equipment-form">
+        <input type="hidden" id="equipment-id">
+        <div class="form-row">
+          <div class="field">
+            <label for="name">Equipment name *</label>
+            <input id="name" required maxlength="100" placeholder="Canon EOS R6 Camera">
+          </div>
+          <button type="submit" id="save-btn">Add</button>
+          <button type="button" id="cancel-btn" class="secondary hidden">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- List of equipment -->
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">All equipment</h2>
+        <input id="search" placeholder="Search by name">
+      </div>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Name</th><th></th></tr>
+        </thead>
+        <tbody id="equipment-rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    let equipmentList = []; // the equipment currently shown in the table
+
+    // Load equipment from the server and draw the table
+    async function loadEquipment() {
+      const search = document.getElementById('search').value;
+      equipmentList = await api('/api/equipment?search=' + encodeURIComponent(search));
+      const rows = document.getElementById('equipment-rows');
+      if (equipmentList.length === 0) {
+        rows.innerHTML = '<tr><td colspan="3" class="empty">No equipment found</td></tr>';
+        return;
+      }
+      rows.innerHTML = equipmentList.map(e => `
+        <tr>
+          <td>${e.equipment_id}</td>
+          <td>${escapeHtml(e.equipment_name)}</td>
+          <td class="actions">
+            <button class="secondary small" onclick="startEdit(${e.equipment_id})">Edit</button>
+            <button class="danger" onclick="deleteEquipment(${e.equipment_id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // Save the form: add new equipment, or update one being edited
+    document.getElementById('equipment-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const id = document.getElementById('equipment-id').value;
+      const data = { name: document.getElementById('name').value.trim() };
+      try {
+        if (id) {
+          await api('/api/equipment/' + id, 'PUT', data);
+          showMessage('Equipment updated');
+        } else {
+          await api('/api/equipment', 'POST', data);
+          showMessage('Equipment added');
+        }
+        resetForm();
+        loadEquipment();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    });
+
+    // Fill the form with the equipment's details so it can be edited
+    function startEdit(id) {
+      const e = equipmentList.find(x => x.equipment_id === id);
+      document.getElementById('equipment-id').value = e.equipment_id;
+      document.getElementById('name').value = e.equipment_name;
+      document.getElementById('form-title').textContent = 'Edit equipment #' + id;
+      document.getElementById('save-btn').textContent = 'Save changes';
+      document.getElementById('cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Empty the form and go back to "Add" mode
+    function resetForm() {
+      document.getElementById('equipment-form').reset();
+      document.getElementById('equipment-id').value = '';
+      document.getElementById('form-title').textContent = 'Add equipment';
+      document.getElementById('save-btn').textContent = 'Add';
+      document.getElementById('cancel-btn').classList.add('hidden');
+    }
+    document.getElementById('cancel-btn').addEventListener('click', resetForm);
+
+    async function deleteEquipment(id) {
+      if (!confirm('Delete this equipment?')) return;
+      try {
+        await api('/api/equipment/' + id, 'DELETE');
+        showMessage('Equipment deleted');
+        loadEquipment();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    }
+
+    // Search as the user types
+    document.getElementById('search').addEventListener('input', loadEquipment);
+
+    loadEquipment();
+  </script>
+</body>
+</html>

@@ -9,9 +9,12 @@ app.use(express.json());           // lets routes read JSON sent from the pages
 app.use(express.static('public')); // serves the HTML pages
 
 // ---- API routes: add one line here for every new screen ----
-app.use('/api/customers', require('./routes/customers'));
-// app.use('/api/services',  require('./routes/services'));   // Tanisha
-// app.use('/api/staff',     require('./routes/staff'));      // Tanisha
+app.use('/api/customers',   require('./routes/customers'));
+app.use('/api/services',    require('./routes/services'));
+app.use('/api/departments', require('./routes/departments'));
+app.use('/api/equipment',   require('./routes/equipment'));
+app.use('/api/staff',       require('./routes/staff'));
+app.use('/api/dashboard',   require('./routes/dashboard'));
 // app.use('/api/sales',     require('./routes/sales'));      // Hiba
 
 const PORT = process.env.PORT || 3000;

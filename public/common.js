@@ -1,13 +1,15 @@
 // Shared code used by every page.
 
 // 1) The top menu. To add a new screen to the menu, add one line here.
+
 const PAGES = [
-  { file: 'index.html',     label: 'Dashboard' },
-  { file: 'customers.html', label: 'Customers' },
+  { file: 'index.html',       label: 'Dashboard' },
+  { file: 'customers.html',   label: 'Customers' },
   // { file: 'sales.html',     label: 'Sales' },      // Hiba
-  // { file: 'services.html',  label: 'Services' },   // Tanisha
-  // { file: 'staff.html',     label: 'Staff' },      // Tanisha
-  // { file: 'equipment.html', label: 'Equipment' },  // Tanisha
+  { file: 'services.html',    label: 'Services' },
+  { file: 'departments.html', label: 'Departments' },
+  { file: 'staff.html',       label: 'Staff' },
+  { file: 'equipment.html',   label: 'Equipment' },
 ];
 
 function drawMenu() {

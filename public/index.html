@@ -11,21 +11,156 @@
 
   <main>
     <h1>Dashboard</h1>
-    <p class="subtitle">Welcome to Photo Studios. Use the menu to manage the studio.</p>
+    <p class="subtitle">Today's bookings, upcoming bookings and free equipment at a glance.</p>
 
-    <!--
-      TANISHA: build the dashboard here.
-      - Today's bookings:      SELECT * FROM v_todays_bookings;
-      - Upcoming bookings:     SELECT * FROM v_upcoming_bookings;
-      - Free equipment:        SELECT * FROM free_equipment('2026-12-12', 'evening');
-      Copy how customers.html and routes/customers.js work.
-    -->
+    <div id="message" class="message"></div>
+
+    <!-- Three big numbers at the top -->
+    <div class="tiles">
+      <div class="tile"><div class="num" id="tile-today">-</div><div class="label">Bookings today</div></div>
+      <div class="tile"><div class="num" id="tile-upcoming">-</div><div class="label">Upcoming bookings</div></div>
+      <div class="tile"><div class="num" id="tile-free">-</div><div class="label">Free equipment (chosen date)</div></div>
+    </div>
+
+    <!-- Today's bookings -->
     <div class="card">
-      <h2>Coming soon</h2>
-      <p class="subtitle" style="margin:0">Today's bookings, upcoming bookings and free equipment will show here.</p>
+      <h2>Today's bookings</h2>
+      <table>
+        <thead>
+          <tr><th>Sale</th><th>Customer</th><th>Phone</th><th>Service</th><th>Time</th><th>Venue</th><th>Place</th><th>Price</th></tr>
+        </thead>
+        <tbody id="today-rows"></tbody>
+      </table>
+    </div>
+
+    <!-- Upcoming bookings -->
+    <div class="card">
+      <h2>Upcoming bookings</h2>
+      <table>
+        <thead>
+          <tr><th>Sale</th><th>Date</th><th>Time</th><th>Customer</th><th>Service</th><th>Venue</th><th>Staff</th><th>Equipment</th></tr>
+        </thead>
+        <tbody id="upcoming-rows"></tbody>
+      </table>
+    </div>
+
+    <!-- Free equipment on a chosen date and time -->
+    <div class="card">
+      <h2>Free equipment</h2>
+      <form id="free-form">
+        <div class="form-row">
+          <div class="field">
+            <label for="free-date">Date</label>
+            <input id="free-date" type="date" required>
+          </div>
+          <div class="field">
+            <label for="free-time">Time of day</label>
+            <select id="free-time" required>
+              <option value="morning">Morning</option>
+              <option value="afternoon">Afternoon</option>
+              <option value="evening">Evening</option>
+              <option value="night">Night</option>
+            </select>
+          </div>
+          <button type="submit">Show free equipment</button>
+        </div>
+      </form>
+      <table style="margin-top:16px">
+        <thead>
+          <tr><th>ID</th><th>Equipment</th></tr>
+        </thead>
+        <tbody id="free-rows"></tbody>
+      </table>
     </div>
   </main>
 
   <script src="common.js"></script>
+  <script>
+    // Today's date as YYYY-MM-DD using the local clock (not UTC)
+    function todayText() {
+      const d = new Date();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${month}-${day}`;
+    }
+
+    // Today's bookings (from the v_todays_bookings view)
+    async function loadToday() {
+      const rows = await api('/api/dashboard/today');
+      document.getElementById('tile-today').textContent = rows.length;
+      document.getElementById('today-rows').innerHTML = rows.length === 0
+        ? '<tr><td colspan="8" class="empty">No bookings today</td></tr>'
+        : rows.map(b => `
+          <tr>
+            <td>#${b.sale_id}</td>
+            <td>${escapeHtml(b.customer_name)}</td>
+            <td>${escapeHtml(b.customer_number)}</td>
+            <td>${escapeHtml(b.service)}</td>
+            <td><span class="tag booking">${escapeHtml(b.time_of_day)}</span></td>
+            <td>${escapeHtml(b.venue)}</td>
+            <td>${b.outdoor ? 'Outdoor' : 'Indoor'}</td>
+            <td>${formatPrice(b.price)}</td>
+          </tr>`).join('');
+    }
+
+    // Upcoming bookings (from the v_upcoming_bookings view)
+    async function loadUpcoming() {
+      const rows = await api('/api/dashboard/upcoming');
+      document.getElementById('tile-upcoming').textContent = rows.length;
+      document.getElementById('upcoming-rows').innerHTML = rows.length === 0
+        ? '<tr><td colspan="8" class="empty">No upcoming bookings</td></tr>'
+        : rows.map(b => `
+          <tr>
+            <td>#${b.sale_id}</td>
+            <td>${formatDate(b.event_date)}</td>
+            <td><span class="tag booking">${escapeHtml(b.time_of_day)}</span></td>
+            <td>${escapeHtml(b.customer_name)}</td>
+            <td>${escapeHtml(b.service)}</td>
+            <td>${escapeHtml(b.venue)}</td>
+            <td>${escapeHtml(b.staff_assigned) || '-'}</td>
+            <td>${escapeHtml(b.equipment_assigned) || '-'}</td>
+          </tr>`).join('');
+    }
+
+    // Free equipment for the chosen date and time (from the free_equipment function)
+    async function loadFreeEquipment() {
+      const date = document.getElementById('free-date').value;
+      const time = document.getElementById('free-time').value;
+      const rows = await api(
+        `/api/dashboard/free-equipment?date=${encodeURIComponent(date)}&time=${encodeURIComponent(time)}`
+      );
+      document.getElementById('tile-free').textContent = rows.length;
+      document.getElementById('free-rows').innerHTML = rows.length === 0
+        ? '<tr><td colspan="2" class="empty">No equipment is free at that time</td></tr>'
+        : rows.map(e => `
+          <tr>
+            <td>${e.equipment_id}</td>
+            <td>${escapeHtml(e.equipment_name)}</td>
+          </tr>`).join('');
+    }
+
+    // When the form is submitted, look up the free equipment
+    document.getElementById('free-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try {
+        await loadFreeEquipment();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    });
+
+    // Start: fill the date box with today, then load all three sections
+    async function init() {
+      document.getElementById('free-date').value = todayText();
+      try {
+        await loadToday();
+        await loadUpcoming();
+        await loadFreeEquipment();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    }
+    init();
+  </script>
 </body>
 </html>

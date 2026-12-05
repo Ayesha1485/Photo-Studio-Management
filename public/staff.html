@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff - Photo Studios</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="menu"></div>
+
+  <main>
+    <h1>Staff</h1>
+    <p class="subtitle">Add, edit and delete employees and contractors.</p>
+
+    <div id="message" class="message"></div>
+
+    <!-- Add / edit form -->
+    <div class="card">
+      <h2 id="form-title">Add staff member</h2>
+      <form id="staff-form">
+        <input type="hidden" id="staff-id">
+        <div class="form-row">
+          <div class="field">
+            <label for="name">Name *</label>
+            <input id="name" required maxlength="100">
+          </div>
+          <div class="field">
+            <label for="number">Phone number *</label>
+            <input id="number" required maxlength="15" placeholder="03001234567">
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" maxlength="100">
+          </div>
+        </div>
+        <div class="form-row" style="margin-top:12px">
+          <div class="field">
+            <label for="staff-type">Type *</label>
+            <select id="staff-type" required>
+              <option value="employee">Employee</option>
+              <option value="contractor">Contractor</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="department">Department *</label>
+            <select id="department" required></select>
+          </div>
+          <button type="submit" id="save-btn">Add</button>
+          <button type="button" id="cancel-btn" class="secondary hidden">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- List of staff -->
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">All staff</h2>
+        <input id="search" placeholder="Search by name or number">
+      </div>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Type</th><th>Department</th><th></th></tr>
+        </thead>
+        <tbody id="staff-rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    let staffList = []; // the staff currently shown in the table
+
+    // Fill the department dropdown from the database
+    async function loadDepartments() {
+      const departments = await api('/api/departments');
+      document.getElementById('department').innerHTML = departments.map(d =>
+        `<option value="${d.department_id}">${escapeHtml(d.department_name)}</option>`
+      ).join('');
+    }
+
+    // Load staff from the server and draw the table
+    async function loadStaff() {
+      const search = document.getElementById('search').value;
+      staffList = await api('/api/staff?search=' + encodeURIComponent(search));
+      const rows = document.getElementById('staff-rows');
+      if (staffList.length === 0) {
+        rows.innerHTML = '<tr><td colspan="7" class="empty">No staff found</td></tr>';
+        return;
+      }
+      rows.innerHTML = staffList.map(s => `
+        <tr>
+          <td>${s.staff_id}</td>
+          <td>${escapeHtml(s.name)}</td>
+          <td>${escapeHtml(s.number)}</td>
+          <td>${escapeHtml(s.email) || '-'}</td>
+          <td><span class="tag">${escapeHtml(s.staff_type)}</span></td>
+          <td>${escapeHtml(s.department_name)}</td>
+          <td class="actions">
+            <button class="secondary small" onclick="startEdit(${s.staff_id})">Edit</button>
+            <button class="danger" onclick="deleteStaff(${s.staff_id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // Save the form: add a new staff member, or update one being edited
+    document.getElementById('staff-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const id = document.getElementById('staff-id').value;
+      const data = {
+        name:          document.getElementById('name').value.trim(),
+        number:        document.getElementById('number').value.trim(),
+        email:         document.getElementById('email').value.trim(),
+        staff_type:    document.getElementById('staff-type').value,
+        department_id: document.getElementById('department').value,
+      };
+      try {
+        if (id) {
+          await api('/api/staff/' + id, 'PUT', data);
+          showMessage('Staff member updated');
+        } else {
+          await api('/api/staff', 'POST', data);
+          showMessage('Staff member added');
+        }
+        resetForm();
+        loadStaff();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    });
+
+    // Fill the form with a staff member's details so they can be edited
+    function startEdit(id) {
+      const s = staffList.find(x => x.staff_id === id);
+      document.getElementById('staff-id').value = s.staff_id;
+      document.getElementById('name').value = s.name;
+      document.getElementById('number').value = s.number;
+      document.getElementById('email').value = s.email || '';
+      document.getElementById('staff-type').value = s.staff_type;
+      document.getElementById('department').value = s.department_id;
+      document.getElementById('form-title').textContent = 'Edit staff member #' + id;
+      document.getElementById('save-btn').textContent = 'Save changes';
+      document.getElementById('cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Empty the form and go back to "Add" mode
+    function resetForm() {
+      document.getElementById('staff-form').reset();
+      document.getElementById('staff-id').value = '';
+      document.getElementById('form-title').textContent = 'Add staff member';
+      document.getElementById('save-btn').textContent = 'Add';
+      document.getElementById('cancel-btn').classList.add('hidden');
+    }
+    document.getElementById('cancel-btn').addEventListener('click', resetForm);
+
+    async function deleteStaff(id) {
+      if (!confirm('Delete this staff member?')) return;
+      try {
+        await api('/api/staff/' + id, 'DELETE');
+        showMessage('Staff member deleted');
+        loadStaff();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    }
+
+    // Search as the user types
+    document.getElementById('search').addEventListener('input', loadStaff);
+
+    // Start: fill the department dropdown first, then load the staff list
+    async function init() {
+      try {
+        await loadDepartments();
+        await loadStaff();
+      } catch (err) {
+        showMessage(err.message, true);
+      }
+    }
+    init();
+  </script>
+</body>
+</html>
