@@ -52,7 +52,7 @@
         // Staff see a small menu with only their own page
         document.getElementById('menu').innerHTML =
           `<div class="brand">Photo Studios</div><nav><a class="active">My Appointments</a></nav>
-           <div style="margin-left:auto;color:#cfc8bc;font-size:14px">${escapeHtml(me.name)}
+           <div style="margin-left:auto;color:#b6c0cc;font-size:14px">${escapeHtml(me.name)}
            <button class="secondary small" style="margin-left:12px" onclick="logout()">Log out</button></div>`;
         document.getElementById('welcome').textContent = 'Welcome, ' + me.name.split(' ')[0];
         document.getElementById('subtitle').textContent = 'Only the jobs you are assigned to are shown here.';

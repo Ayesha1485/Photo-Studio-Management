@@ -1,14 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap');
 /* Shared styles for every page */
 :root {
-  --bg: #f6f4f0;
+  --bg: #f4f6f8;
   --card: #ffffff;
-  --text: #1f1d1a;
-  --muted: #6b665e;
-  --line: #e4e0d8;
-  --accent: #8a5a2b;
-  --accent-dark: #6d4520;
-  --danger: #b3261e;
-  --success: #2e7d32;
+  --sidebar: #161c24;
+  --text: #141a21;
+  --muted: #5c6773;
+  --line: #e2e7ed;
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --accent-soft: #e6f4f2;
+  --danger: #c83232;
+  --success: #1f7a4c;
 }
 
 * { box-sizing: border-box; }
@@ -27,12 +30,12 @@ body {
   gap: 32px;
   padding: 0 32px;
   height: 60px;
-  background: #1f1d1a;
+  background: var(--sidebar);
 }
-#menu .brand { color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .5px; }
+#menu .brand { color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .5px; font-family: "Fraunces", Georgia, serif;}
 #menu nav { display: flex; gap: 4px; flex-wrap: wrap; }
 #menu nav a {
-  color: #cfc8bc;
+  color: #b6c0cc;
   text-decoration: none;
   padding: 8px 14px;
   border-radius: 6px;
@@ -42,10 +45,9 @@ body {
 #menu nav a.active { background: var(--accent); color: #fff; }
 
 main { max-width: 1100px; margin: 0 auto; padding: 28px 32px; }
-h1 { margin: 0 0 4px; font-size: 26px; }
+h1 { margin: 0 0 4px; font-size: 26px; font-family: "Fraunces", Georgia, serif; font-weight: 700; }
 .subtitle { margin: 0 0 24px; color: var(--muted); }
-h2 { font-size: 18px; margin: 0 0 14px; }
-
+h2 { font-size: 18px; margin: 0 0 14px; font-family: "Fraunces", Georgia, serif; font-weight: 700; }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
@@ -77,8 +79,8 @@ button {
   cursor: pointer;
 }
 button:hover { background: var(--accent-dark); }
-button.secondary { background: #ece8e1; color: var(--text); }
-button.secondary:hover { background: #ddd7cd; }
+button.secondary { background: var(--accent-soft); color: var(--text); }
+button.secondary:hover { background: #d2e9e6; }
 button.danger { background: transparent; color: var(--danger); padding: 6px 10px; }
 button.danger:hover { background: #fbeaea; }
 button.small { padding: 6px 10px; font-size: 13px; }
@@ -100,8 +102,8 @@ tr:last-child td { border-bottom: none; }
 td.actions { white-space: nowrap; text-align: right; }
 .empty { color: var(--muted); text-align: center; padding: 20px; }
 
-.tag { padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #ece8e1; }
-.tag.booking { background: #f3e6d6; color: var(--accent-dark); }
+.tag { padding: 2px 8px; border-radius: 10px; font-size: 12px; background: var(--accent-soft); }
+.tag.booking { background: var(--accent-soft); color: var(--accent-dark); }
 
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .toolbar input { width: 260px; }
@@ -118,6 +120,42 @@ td.actions { white-space: nowrap; text-align: right; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
 .tile .num { font-size: 28px; font-weight: 700; }
 .tile .label { color: var(--muted); font-size: 13px; }
+
+/* Login toggle */
+.login-card { max-width: 420px; margin: 0 auto; }
+
+.switch {
+  position: relative;
+  display: flex;
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 4px;
+  margin-bottom: 20px;
+}
+/* the sliding rectangle */
+.switch-bg {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  background: var(--accent);
+  border-radius: 6px;
+  transition: transform .3s ease;
+}
+.switch.staff .switch-bg { transform: translateX(100%); }
+
+.switch .switch-btn {
+  position: relative;          /* keeps the text above the rectangle */
+  flex: 1;
+  background: transparent;
+  color: var(--accent-dark);
+  padding: 10px;
+  font-weight: 600;
+  transition: color .3s;
+}
+.switch .switch-btn:hover { background: transparent; }
+.switch .switch-btn.active { color: #fff; }
 
 @media (max-width: 640px) {
   #menu { padding: 0 16px; gap: 16px; height: auto; flex-wrap: wrap; padding-block: 10px; }

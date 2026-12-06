@@ -12,30 +12,36 @@
     <h1>Welcome to Photo Studios</h1>
     <p class="subtitle">Log in as the admin to manage the studio, or as staff to see your own appointments.</p>
     <div id="message" class="message"></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px">
-      <div class="card">
-        <h2>Admin login</h2>
-        <form id="admin-form" autocomplete="off">
-          <div class="field" style="margin-bottom:12px"><label for="admin-user">Username</label>
-            <input id="admin-user" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
-          <div class="field" style="margin-bottom:8px"><label for="admin-pass">Password</label>
-            <input id="admin-pass" type="password" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
-          <label style="display:flex;gap:6px;align-items:center;margin-bottom:16px;cursor:pointer"><input type="checkbox" class="show" data-target="admin-pass" style="width:auto"> Show password</label>
-          <button type="submit">Admin log in</button>
-        </form>
-      </div>
-      <div class="card">
-        <h2>Staff login</h2>
-        <form id="staff-form" autocomplete="off">
-          <div class="field" style="margin-bottom:12px"><label for="staff-user">Username</label>
-            <input id="staff-user" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
-          <div class="field" style="margin-bottom:8px"><label for="staff-pass">Password</label>
-            <input id="staff-pass" type="password" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
-          <label style="display:flex;gap:6px;align-items:center;margin-bottom:16px;cursor:pointer"><input type="checkbox" class="show" data-target="staff-pass" style="width:auto"> Show password</label>
-          <button type="submit">Staff log in</button>
-        </form>
-      </div>
-    </div>
+    <div class="card login-card">
+
+  <!-- the toggle -->
+  <div class="switch" id="switch">
+    <div class="switch-bg"></div>
+    <button type="button" class="switch-btn active" data-role="admin">Admin</button>
+    <button type="button" class="switch-btn" data-role="staff">Staff</button>
+  </div>
+
+  <!-- admin form (visible first) -->
+  <form id="admin-form" autocomplete="off">
+    <div class="field" style="margin-bottom:12px"><label for="admin-user">Username</label>
+      <input id="admin-user" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
+    <div class="field" style="margin-bottom:8px"><label for="admin-pass">Password</label>
+      <input id="admin-pass" type="password" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
+    <label style="display:flex;gap:6px;align-items:center;margin-bottom:16px;cursor:pointer"><input type="checkbox" class="show" data-target="admin-pass" style="width:auto"> Show password</label>
+    <button type="submit">Admin log in</button>
+  </form>
+
+  <!-- staff form (hidden first) -->
+  <form id="staff-form" class="hidden" autocomplete="off">
+    <div class="field" style="margin-bottom:12px"><label for="staff-user">Username</label>
+      <input id="staff-user" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
+    <div class="field" style="margin-bottom:8px"><label for="staff-pass">Password</label>
+      <input id="staff-pass" type="password" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
+    <label style="display:flex;gap:6px;align-items:center;margin-bottom:16px;cursor:pointer"><input type="checkbox" class="show" data-target="staff-pass" style="width:auto"> Show password</label>
+    <button type="submit">Staff log in</button>
+  </form>
+
+</div>
   </main>
   <script src="common.js"></script>
   <script>
@@ -45,7 +51,18 @@
     api('/api/auth/me').then(me => {
       location.href = me.role === 'admin' ? 'index.html' : 'my-appointments.html';
     }).catch(() => {});
-
+    // Admin / Staff toggle
+    const sw = document.getElementById('switch');
+    sw.querySelectorAll('.switch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const role = btn.dataset.role;                    // "admin" or "staff"
+        sw.classList.toggle('staff', role === 'staff');   // moves the rectangle
+        sw.querySelectorAll('.switch-btn').forEach(b =>
+          b.classList.toggle('active', b === btn));       // changes the text color
+        document.getElementById('admin-form').classList.toggle('hidden', role !== 'admin');
+        document.getElementById('staff-form').classList.toggle('hidden', role !== 'staff');
+      });
+    });
     window.addEventListener('pageshow', () => {
       document.querySelectorAll('form').forEach(f => f.reset());
     });
