@@ -5,11 +5,12 @@
 const PAGES = [
   { file: 'index.html',       label: 'Dashboard' },
   { file: 'customers.html',   label: 'Customers' },
-  // { file: 'sales.html',     label: 'Sales' },      // Hiba
+  { file: 'sales.html',     label: 'Sales' },      
   { file: 'services.html',    label: 'Services' },
   { file: 'departments.html', label: 'Departments' },
   { file: 'staff.html',       label: 'Staff' },
   { file: 'equipment.html',   label: 'Equipment' },
+  { file: 'staff-login.html', label: 'Staff Portal' },
 ];
 
 function drawMenu() {

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Photo Studios</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="menu"></div>
+  <main style="max-width:860px">
+    <h1>Welcome to Photo Studios</h1>
+    <p class="subtitle">Log in as the admin to manage the studio, or as staff to see your own appointments.</p>
+    <div id="message" class="message"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px">
+      <div class="card">
+        <h2>Admin login</h2>
+        <form id="admin-form" autocomplete="off">
+          <div class="field" style="margin-bottom:12px"><label for="admin-user">Username</label>
+            <input id="admin-user" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
+          <div class="field" style="margin-bottom:8px"><label for="admin-pass">Password</label>
+            <input id="admin-pass" type="password" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
+          <label style="display:flex;gap:6px;align-items:center;margin-bottom:16px;cursor:pointer"><input type="checkbox" class="show" data-target="admin-pass" style="width:auto"> Show password</label>
+          <button type="submit">Admin log in</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Staff login</h2>
+        <form id="staff-form" autocomplete="off">
+          <div class="field" style="margin-bottom:12px"><label for="staff-user">Username</label>
+            <input id="staff-user" required autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
+          <div class="field" style="margin-bottom:8px"><label for="staff-pass">Password</label>
+            <input id="staff-pass" type="password" required autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
+          <label style="display:flex;gap:6px;align-items:center;margin-bottom:16px;cursor:pointer"><input type="checkbox" class="show" data-target="staff-pass" style="width:auto"> Show password</label>
+          <button type="submit">Staff log in</button>
+        </form>
+      </div>
+    </div>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    document.getElementById('menu').innerHTML = '<div class="brand">Photo Studios</div>';
+
+    // Already logged in? Go straight to the right place.
+    api('/api/auth/me').then(me => {
+      location.href = me.role === 'admin' ? 'index.html' : 'my-appointments.html';
+    }).catch(() => {});
+
+    window.addEventListener('pageshow', () => {
+      document.querySelectorAll('form').forEach(f => f.reset());
+    });
+    document.querySelectorAll('.show').forEach(box => box.addEventListener('change', () => {
+      document.getElementById(box.dataset.target).type = box.checked ? 'text' : 'password';
+    }));
+
+    async function login(url, userId, passId, goTo) {
+      try {
+        await api(url, 'POST', {
+          username: document.getElementById(userId).value,
+          password: document.getElementById(passId).value });
+        location.href = goTo;
+      } catch (err) { showMessage(err.message, true); }
+    }
+    document.getElementById('admin-form').addEventListener('submit', e => {
+      e.preventDefault(); login('/api/auth/admin-login', 'admin-user', 'admin-pass', 'index.html');
+    });
+    document.getElementById('staff-form').addEventListener('submit', e => {
+      e.preventDefault(); login('/api/auth/staff-login', 'staff-user', 'staff-pass', 'my-appointments.html');
+    });
+  </script>
+</body>
+</html>

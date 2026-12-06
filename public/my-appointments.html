@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Appointments - Photo Studios</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="menu"></div>
+  <main>
+    <h1 id="welcome">Appointments</h1>
+    <p class="subtitle" id="subtitle"></p>
+    <div id="message" class="message"></div>
+
+    <!-- Admin only: pick which staff member to look at -->
+    <div class="card hidden" id="admin-pick">
+      <div class="form-row">
+        <div class="field"><label for="staff-select">Show appointments of</label>
+          <select id="staff-select"></select></div>
+      </div>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="num" id="n-today">0</div><div class="label">Today</div></div>
+      <div class="tile"><div class="num" id="n-upcoming">0</div><div class="label">Upcoming (incl. today)</div></div>
+      <div class="tile"><div class="num" id="n-past">0</div><div class="label">Past</div></div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Jobs</h2>
+        <select id="filter"><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All</option></select>
+      </div>
+      <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Service</th><th>Customer</th><th>Venue</th><th>Equipment</th><th>Working with</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    let jobs = [];
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    async function init() {
+      let me;
+      try { me = await api('/api/auth/me'); } catch (err) { location.href = 'login.html'; return; }
+
+      if (me.role === 'staff') {
+        // Staff see a small menu with only their own page
+        document.getElementById('menu').innerHTML =
+          `<div class="brand">Photo Studios</div><nav><a class="active">My Appointments</a></nav>
+           <div style="margin-left:auto;color:#cfc8bc;font-size:14px">${escapeHtml(me.name)}
+           <button class="secondary small" style="margin-left:12px" onclick="logout()">Log out</button></div>`;
+        document.getElementById('welcome').textContent = 'Welcome, ' + me.name.split(' ')[0];
+        document.getElementById('subtitle').textContent = 'Only the jobs you are assigned to are shown here.';
+        loadJobs();
+      } else {
+        // Admin keeps the full menu and chooses a staff member
+        document.getElementById('welcome').textContent = 'Staff appointments';
+        document.getElementById('subtitle').textContent = 'Choose a staff member to see their appointments.';
+        const staff = await api('/api/portal/staff');
+        const sel = document.getElementById('staff-select');
+        sel.innerHTML = staff.map(s => `<option value="${s.staff_id}">${escapeHtml(s.name)} (${s.staff_type})</option>`).join('');
+        sel.addEventListener('change', loadJobs);
+        document.getElementById('admin-pick').classList.remove('hidden');
+        loadJobs();
+      }
+    }
+
+    async function loadJobs() {
+      const sel = document.getElementById('staff-select');
+      const q = sel && !sel.closest('.hidden') ? '?staff_id=' + sel.value : '';
+      try { jobs = await api('/api/portal/appointments' + q); draw(); }
+      catch (err) { showMessage(err.message, true); }
+    }
+
+    function draw() {
+      document.getElementById('n-today').textContent = jobs.filter(j => j.job_date === today).length;
+      document.getElementById('n-upcoming').textContent = jobs.filter(j => j.job_date >= today).length;
+      document.getElementById('n-past').textContent = jobs.filter(j => j.job_date < today).length;
+      const f = document.getElementById('filter').value;
+      const shown = jobs.filter(j => f === 'all' || (f === 'upcoming' ? j.job_date >= today : j.job_date < today));
+      document.getElementById('rows').innerHTML = shown.length === 0
+        ? '<tr><td colspan="7" class="empty">No appointments</td></tr>'
+        : shown.map(j => `
+          <tr>
+            <td>${formatDate(j.job_date)}${j.job_date === today ? ' <span class="tag booking">today</span>' : ''}</td>
+            <td>${j.time_of_day || '<span class="tag">walk-in</span>'}</td>
+            <td>${escapeHtml(j.service)}</td>
+            <td>${escapeHtml(j.customer_name)}<br><small>${escapeHtml(j.customer_number)}</small></td>
+            <td>${j.venue ? escapeHtml(j.venue) + (j.outdoor ? ' (outdoor)' : ' (indoor)') : 'At studio'}</td>
+            <td>${escapeHtml(j.equipment) || '-'}</td>
+            <td>${escapeHtml(j.team) || '-'}</td>
+          </tr>`).join('');
+    }
+    document.getElementById('filter').addEventListener('change', draw);
+
+    async function logout() {
+      await api('/api/auth/logout', 'POST');
+      location.href = 'login.html';
+    }
+    init();
+  </script>
+</body>
+</html>

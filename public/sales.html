@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales - Photo Studios</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="menu"></div>
+  <main>
+    <h1>Sales</h1>
+    <p class="subtitle">Create walk-in and booking sales, then assign staff, equipment and pictures.</p>
+    <div id="message" class="message"></div>
+
+    <!-- Create / edit form -->
+    <div class="card">
+      <h2 id="form-title">New sale</h2>
+      <form id="sale-form">
+        <input type="hidden" id="sale-id">
+        <div class="form-row">
+          <div class="field"><label for="sale_type">Type *</label>
+            <select id="sale_type"><option value="walk-in">Walk-in</option><option value="booking">Booking</option></select></div>
+          <div class="field"><label for="customer_id">Customer *</label><select id="customer_id" required></select></div>
+          <div class="field"><label for="service_id">Service *</label><select id="service_id" required></select></div>
+          <div class="field"><label for="price">Price (Rs) *</label><input id="price" type="number" min="0" step="0.01" required></div>
+        </div>
+        <div class="form-row hidden" id="booking-fields" style="margin-top:12px">
+          <div class="field"><label for="event_date">Event date *</label><input id="event_date" type="date"></div>
+          <div class="field"><label for="time_of_day">Time of day *</label>
+            <select id="time_of_day"><option>morning</option><option>afternoon</option><option>evening</option><option>night</option></select></div>
+          <div class="field"><label for="outdoor">Location type</label>
+            <select id="outdoor"><option value="false">Indoor</option><option value="true">Outdoor</option></select></div>
+          <div class="field"><label for="venue">Venue *</label><input id="venue" maxlength="150"></div>
+        </div>
+        <div class="form-row" style="margin-top:12px">
+          <button type="submit" id="save-btn">Create sale</button>
+          <button type="button" id="cancel-btn" class="secondary hidden">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Details: staff, equipment, pictures -->
+    <div class="card hidden" id="detail-card">
+      <div class="toolbar">
+        <h2 style="margin:0" id="detail-title">Sale details</h2>
+        <button class="secondary small" onclick="closeDetail()">Close</button>
+      </div>
+      <div id="detail-message" class="message"></div>
+      <div id="detail-body"></div>
+    </div>
+
+    <!-- Sales list -->
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">All sales</h2>
+        <div style="display:flex;gap:8px">
+          <select id="type-filter"><option value="">All types</option><option value="walk-in">Walk-in</option><option value="booking">Booking</option></select>
+          <input id="search" placeholder="Search customer, service or sale #">
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Type</th><th>Customer</th><th>Service</th><th>Event</th><th>Price</th><th>Staff / Equip / Pics</th><th></th></tr></thead>
+        <tbody id="sale-rows"></tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    let sales = [], lookups = {}, openId = null;
+    const $ = id => document.getElementById(id);
+
+    function fillSelect(el, rows, value, label) {
+      el.innerHTML = rows.map(r => `<option value="${r[value]}">${escapeHtml(label(r))}</option>`).join('');
+    }
+    function detailMessage(text, isError = false) {
+      const box = $('detail-message');
+      box.textContent = text;
+      box.className = isError ? 'message error' : 'message success';
+      clearTimeout(box.timer);
+      box.timer = setTimeout(() => (box.className = 'message'), 5000);
+    }
+    function toggleBooking() {
+      $('booking-fields').classList.toggle('hidden', $('sale_type').value !== 'booking');
+    }
+    $('sale_type').addEventListener('change', toggleBooking);
+
+    async function init() {
+      lookups = await api('/api/sales/lookups');
+      fillSelect($('customer_id'), lookups.customers, 'customer_id', c => `${c.name} (${c.number})`);
+      fillSelect($('service_id'), lookups.services, 'service_id', s => s.name);
+      loadSales();
+    }
+
+    async function loadSales() {
+      const q = `?search=${encodeURIComponent($('search').value)}&type=${$('type-filter').value}`;
+      sales = await api('/api/sales' + q);
+      $('sale-rows').innerHTML = sales.length === 0
+        ? '<tr><td colspan="8" class="empty">No sales found</td></tr>'
+        : sales.map(s => `
+          <tr>
+            <td>#${s.sale_id}</td>
+            <td><span class="tag ${s.sale_type}">${s.sale_type}</span></td>
+            <td>${escapeHtml(s.customer_name)}</td>
+            <td>${escapeHtml(s.service)}</td>
+            <td>${s.event_date ? formatDate(s.event_date) + ', ' + s.time_of_day : '-'}</td>
+            <td>${formatPrice(s.price)}</td>
+            <td>${s.staff_count} / ${s.equipment_count} / ${s.picture_count}</td>
+            <td class="actions">
+              <button class="secondary small" onclick="openDetail(${s.sale_id})">Manage</button>
+              <button class="secondary small" onclick="startEdit(${s.sale_id})">Edit</button>
+              <button class="danger" onclick="deleteSale(${s.sale_id})">Delete</button>
+            </td>
+          </tr>`).join('');
+    }
+
+    // Create or update
+    $('sale-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = $('sale-id').value;
+      const data = {
+        sale_type: $('sale_type').value,
+        customer_id: +$('customer_id').value,
+        service_id: +$('service_id').value,
+        price: +$('price').value,
+        event_date: $('event_date').value,
+        time_of_day: $('time_of_day').value,
+        outdoor: $('outdoor').value === 'true',
+        venue: $('venue').value.trim(),
+      };
+      try {
+        if (id) {
+          await api('/api/sales/' + id, 'PUT', data);
+          showMessage('Sale updated');
+          resetForm(); loadSales();
+        } else {
+          const r = await api('/api/sales', 'POST', data);
+          resetForm(); await loadSales(); await openDetail(r.sale_id);
+          detailMessage(`Sale #${r.sale_id} created. Now choose staff and equipment below.`, false);
+        }
+      } catch (err) { showMessage(err.message, true); }
+    });
+
+    async function startEdit(id) {
+      const { sale: s } = await api('/api/sales/' + id);
+      $('sale-id').value = id;
+      $('sale_type').value = s.sale_type;
+      $('sale_type').disabled = true;           // type cannot change after creation
+      $('customer_id').value = s.customer_id;
+      $('service_id').value = s.service_id;
+      $('price').value = s.price;
+      if (s.sale_type === 'booking') {
+        $('event_date').value = s.event_date;
+        $('time_of_day').value = s.time_of_day;
+        $('outdoor').value = String(s.outdoor);
+        $('venue').value = s.venue;
+      }
+      toggleBooking();
+      $('form-title').textContent = 'Edit sale #' + id;
+      $('save-btn').textContent = 'Save changes';
+      $('cancel-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      $('sale-form').reset();
+      $('sale-id').value = '';
+      $('sale_type').disabled = false;
+      toggleBooking();
+      $('form-title').textContent = 'New sale';
+      $('save-btn').textContent = 'Create sale';
+      $('cancel-btn').classList.add('hidden');
+    }
+    $('cancel-btn').addEventListener('click', resetForm);
+
+    async function deleteSale(id) {
+      if (!confirm(`Delete sale #${id}? Its booking, pictures and assignments are deleted too.`)) return;
+      try {
+        await api('/api/sales/' + id, 'DELETE');
+        showMessage('Sale deleted');
+        if (openId === id) closeDetail();
+        loadSales();
+      } catch (err) { showMessage(err.message, true); }
+    }
+
+    // ----- Staff, equipment, pictures for one sale -----
+    async function openDetail(id) {
+      openId = id;
+      const d = await api('/api/sales/' + id);
+      const s = d.sale;
+      $('detail-title').textContent = `Sale #${id}: ${s.customer_name}, ${s.service}` +
+        (s.event_date ? ` (${formatDate(s.event_date)}, ${s.time_of_day})` : ' (walk-in)');
+      const defs = d.defaults || { staff: [], equipment: [] };
+      const dS = defs.staff, dE = defs.equipment;   // suggested for this service
+      const first = (list, sug, key) => list.sort((a, b) => sug.includes(b[key]) - sug.includes(a[key]));
+      const freeStaff = first(lookups.staff.filter(x => !d.staff.some(a => a.staff_id === x.staff_id)), dS, 'staff_id');
+      const freeEq = first(lookups.equipment.filter(x => !d.equipment.some(a => a.equipment_id === x.equipment_id)), dE, 'equipment_id');
+      $('detail-body').innerHTML = `
+        ${dS.length || dE.length ? '<p class="subtitle" style="margin-bottom:12px">Suggested staff and equipment for this service are listed first.</p>' : ''}
+        <h3>Staff</h3>
+        ${d.staff.map(x => `<div class="toolbar"><span>${escapeHtml(x.name)} <span class="tag">${x.staff_type}</span></span>
+          <button class="danger" onclick="removeItem('staff',${x.staff_id})">Remove</button></div>`).join('') || '<p class="empty">No staff assigned yet</p>'}
+        <div class="form-row"><div class="field"><select id="add-staff">${freeStaff.map(x =>
+          `<option value="${x.staff_id}">${escapeHtml(x.name)} (${x.staff_type})${dS.includes(x.staff_id) ? ' - suggested' : ''}</option>`).join('')}</select></div>
+          <button onclick="addItem('staff','staff_id','add-staff')">Assign staff</button></div>
+
+        <h3>Equipment</h3>
+        ${d.equipment.map(x => `<div class="toolbar"><span>${escapeHtml(x.equipment_name)}</span>
+          <button class="danger" onclick="removeItem('equipment',${x.equipment_id})">Remove</button></div>`).join('') || '<p class="empty">No equipment assigned</p>'}
+        <div class="form-row"><div class="field"><select id="add-equipment">${freeEq.map(x =>
+          `<option value="${x.equipment_id}">${escapeHtml(x.equipment_name)}${dE.includes(x.equipment_id) ? ' - suggested' : ''}</option>`).join('')}</select></div>
+          <button onclick="addItem('equipment','equipment_id','add-equipment')">Assign equipment</button></div>
+
+        <h3>Pictures</h3>
+        ${d.pictures.map(p => `<div class="toolbar"><span>${escapeHtml(p.image_location)}</span>
+          <button class="danger" onclick="removeItem('pictures',${p.picture_id})">Remove</button></div>`).join('') || '<p class="empty">No pictures saved</p>'}
+        <div class="form-row"><div class="field"><input id="add-picture" placeholder="D:/Studios/2026/wedding/photo1.jpg"></div>
+          <button onclick="addPicture()">Save picture link</button></div>`;
+      $('detail-card').classList.remove('hidden');
+      $('detail-card').scrollIntoView({ behavior: 'smooth' });
+    }
+    function closeDetail() { openId = null; $('detail-card').classList.add('hidden'); }
+
+    async function addItem(kind, key, selectId) {
+      try {
+        await api(`/api/sales/${openId}/${kind}`, 'POST', { [key]: +$(selectId).value });
+        await openDetail(openId); loadSales(); detailMessage('Assigned');
+      } catch (err) { detailMessage(err.message, true); }   // shows the double-booking message
+    }
+    async function addPicture() {
+      try {
+        await api(`/api/sales/${openId}/pictures`, 'POST', { image_location: $('add-picture').value });
+        await openDetail(openId); loadSales(); detailMessage('Picture link saved');
+      } catch (err) { detailMessage(err.message, true); }
+    }
+    async function removeItem(kind, itemId) {
+      try {
+        await api(`/api/sales/${openId}/${kind}/${itemId}`, 'DELETE');
+        await openDetail(openId); loadSales(); detailMessage('Removed');
+      } catch (err) { detailMessage(err.message, true); }
+    }
+
+    $('search').addEventListener('input', loadSales);
+    $('type-filter').addEventListener('change', loadSales);
+    init();
+  </script>
+</body>
+</html>
