@@ -11,6 +11,7 @@ const PAGES = [
   { file: 'staff.html',       label: 'Staff' },
   { file: 'equipment.html',   label: 'Equipment' },
   { file: 'staff-login.html', label: 'Staff Portal' },
+  { file: 'my-appointments.html', label: 'Staff Appointments' },
 ];
 
 function drawMenu() {
@@ -57,3 +58,14 @@ function formatPrice(value) {
 }
 
 drawMenu();
+
+(function () {
+  const bar = document.getElementById('menu');
+  if (!bar) return;
+  const b = document.createElement('button');
+  b.textContent = 'Log out';
+  b.className = 'secondary small';
+  b.style.marginLeft = 'auto';
+  b.onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = 'login.html'; };
+  bar.appendChild(b);
+})();
