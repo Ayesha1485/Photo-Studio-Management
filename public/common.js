@@ -10,7 +10,7 @@ const PAGES = [
   { file: 'departments.html', label: 'Departments' },
   { file: 'staff.html',       label: 'Staff' },
   { file: 'equipment.html',   label: 'Equipment' },
-  { file: 'staff-login.html', label: 'Staff Portal' },
+  
   { file: 'my-appointments.html', label: 'Staff Appointments' },
 ];
 
