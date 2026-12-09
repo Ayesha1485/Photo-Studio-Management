@@ -68,6 +68,29 @@ CREATE TABLE sale_equipment (
     PRIMARY KEY (sale_id, equipment_id)
 );
 
+CREATE TABLE service_default_staff (
+    service_id INT REFERENCES service(service_id) ON DELETE CASCADE,
+    staff_id   INT REFERENCES staff(staff_id)     ON DELETE CASCADE,
+    PRIMARY KEY (service_id, staff_id)
+);
+
+CREATE TABLE service_default_equipment (
+    service_id   INT REFERENCES service(service_id)     ON DELETE CASCADE,
+    equipment_id INT REFERENCES equipment(equipment_id) ON DELETE CASCADE,
+    PRIMARY KEY (service_id, equipment_id)
+);
+
+CREATE TABLE staff_login (
+    staff_id      INT PRIMARY KEY REFERENCES staff(staff_id) ON DELETE CASCADE,
+    username      VARCHAR(50) NOT NULL UNIQUE,
+    password_hash TEXT        NOT NULL
+);
+
+CREATE TABLE admin_login (
+    admin_id      SERIAL PRIMARY KEY,
+    username      VARCHAR(50) NOT NULL UNIQUE,
+    password_hash TEXT        NOT NULL
+);
 -- Trigger 1: a booking row is only allowed for a sale whose type is 'booking'
 -- (business rule 2: a walk-in sale has no booking record)
 CREATE OR REPLACE FUNCTION check_booking_sale_type()
@@ -297,6 +320,37 @@ INSERT INTO equipment (equipment_name) VALUES
 ('Tripod'),
 ('Photo Printer');
 
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- (staff_id, username, password).
+INSERT INTO staff_login (staff_id, username, password_hash) VALUES
+(1, 'naeem',  crypt('naeem123',  gen_salt('bf'))),
+(2, 'asad',   crypt('asad123',   gen_salt('bf'))),
+(3, 'zain',   crypt('zain123',   gen_salt('bf'))),
+(4, 'rabia',  crypt('rabia123',  gen_salt('bf'))),
+(5, 'imran',  crypt('imran123',  gen_salt('bf'))),
+(6, 'faraz',  crypt('faraz123',  gen_salt('bf'))),
+(7, 'danish', crypt('danish123', gen_salt('bf')))
+ON CONFLICT (staff_id) DO UPDATE
+  SET username = EXCLUDED.username, password_hash = EXCLUDED.password_hash;
+
+-- service ids: 1 Wedding, 2 Birthday, 3 Graduation, 4 Portfolio, 5 Family, 6 Instant Portrait,
+--              7 ID Photo, 8 Photo Printing, 9 Photo Restoration
+INSERT INTO service_default_staff (service_id, staff_id) VALUES
+(1,1),(1,3),(2,2),(3,2),(4,1),(5,2),(6,5),(7,5),(8,5),(9,4)
+ON CONFLICT DO NOTHING;
+
+-- equipment ids: 1 Canon R6, 2 Nikon D850, 3 Sony A7 III, 4 DJI Drone, 5 Softbox, 6 Ring Light,
+--                7 Tripod, 8 Photo Printer
+INSERT INTO service_default_equipment (service_id, equipment_id) VALUES
+(1,1),(1,4),(1,5),(2,2),(3,3),(3,7),(4,1),(4,5),(5,2),(5,5),(6,6),(7,6),(8,8)
+ON CONFLICT DO NOTHING;
+
+-- Choose the admin username and password here:
+INSERT INTO admin_login (username, password_hash)
+VALUES ('admin', crypt('admin123', gen_salt('bf')))
+ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash;
+
 -- Walk-in sales
 CALL create_walkin_sale(4, 7, 500,  NULL);   -- 1: ID photo
 CALL create_walkin_sale(6, 6, 800,  NULL);   -- 2: instant portrait
@@ -346,62 +400,3 @@ INSERT INTO picture (sale_id, image_location) VALUES
 (2, 'D:/Studios/2026/walkin/sale2_portrait.jpg'),
 (4, 'D:/Studios/2026/restoration/sale4_before.jpg'),
 (4, 'D:/Studios/2026/restoration/sale4_after.jpg');
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
-CREATE TABLE IF NOT EXISTS staff_login (
-    staff_id      INT PRIMARY KEY REFERENCES staff(staff_id) ON DELETE CASCADE,
-    username      VARCHAR(50) NOT NULL UNIQUE,
-    password_hash TEXT        NOT NULL
-);
-
--- (staff_id, username, password). Edit the passwords here to whatever you want.
-INSERT INTO staff_login (staff_id, username, password_hash) VALUES
-(1, 'naeem',  crypt('naeem123',  gen_salt('bf'))),
-(2, 'asad',   crypt('asad123',   gen_salt('bf'))),
-(3, 'zain',   crypt('zain123',   gen_salt('bf'))),
-(4, 'rabia',  crypt('rabia123',  gen_salt('bf'))),
-(5, 'imran',  crypt('imran123',  gen_salt('bf'))),
-(6, 'faraz',  crypt('faraz123',  gen_salt('bf'))),
-(7, 'danish', crypt('danish123', gen_salt('bf')))
-ON CONFLICT (staff_id) DO UPDATE
-  SET username = EXCLUDED.username, password_hash = EXCLUDED.password_hash;
-
--- DEFAULT STAFF AND EQUIPMENT PER SERVICE.
-
-CREATE TABLE IF NOT EXISTS service_default_staff (
-    service_id INT REFERENCES service(service_id) ON DELETE CASCADE,
-    staff_id   INT REFERENCES staff(staff_id)     ON DELETE CASCADE,
-    PRIMARY KEY (service_id, staff_id)
-);
-
-CREATE TABLE IF NOT EXISTS service_default_equipment (
-    service_id   INT REFERENCES service(service_id)     ON DELETE CASCADE,
-    equipment_id INT REFERENCES equipment(equipment_id) ON DELETE CASCADE,
-    PRIMARY KEY (service_id, equipment_id)
-);
-
--- service ids: 1 Wedding, 2 Birthday, 3 Graduation, 4 Portfolio, 5 Family, 6 Instant Portrait,
---              7 ID Photo, 8 Photo Printing, 9 Photo Restoration
-INSERT INTO service_default_staff (service_id, staff_id) VALUES
-(1,1),(1,3),(2,2),(3,2),(4,1),(5,2),(6,5),(7,5),(8,5),(9,4)
-ON CONFLICT DO NOTHING;
-
--- equipment ids: 1 Canon R6, 2 Nikon D850, 3 Sony A7 III, 4 DJI Drone, 5 Softbox, 6 Ring Light,
---                7 Tripod, 8 Photo Printer
-INSERT INTO service_default_equipment (service_id, equipment_id) VALUES
-(1,1),(1,4),(1,5),(2,2),(3,3),(3,7),(4,1),(4,5),(5,2),(5,5),(6,6),(7,6),(8,8)
-ON CONFLICT DO NOTHING;
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
-CREATE TABLE IF NOT EXISTS admin_login (
-    admin_id      SERIAL PRIMARY KEY,
-    username      VARCHAR(50) NOT NULL UNIQUE,
-    password_hash TEXT        NOT NULL
-);
-
--- Choose the admin username and password here:
-INSERT INTO admin_login (username, password_hash)
-VALUES ('admin', crypt('admin123', gen_salt('bf')))
-ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash;
