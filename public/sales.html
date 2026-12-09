@@ -111,6 +111,7 @@
             <td class="actions">
               <button class="secondary small" onclick="openDetail(${s.sale_id})">Manage</button>
               <button class="secondary small" onclick="startEdit(${s.sale_id})">Edit</button>
+              <button class="secondary small" onclick="completeSale(${s.sale_id})">Complete</button>
               <button class="danger" onclick="deleteSale(${s.sale_id})">Delete</button>
             </td>
           </tr>`).join('');
@@ -180,6 +181,16 @@
       try {
         await api('/api/sales/' + id, 'DELETE');
         showMessage('Sale deleted');
+        if (openId === id) closeDetail();
+        loadSales();
+      } catch (err) { showMessage(err.message, true); }
+    }
+
+    async function completeSale(id) {
+      if (!confirm(`Mark sale #${id} as completed? It will move to Sales History.`)) return;
+      try {
+        await api(`/api/sales/${id}/complete`, 'PUT');
+        showMessage(`Sale #${id} moved to Sales History`);
         if (openId === id) closeDetail();
         loadSales();
       } catch (err) { showMessage(err.message, true); }

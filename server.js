@@ -29,5 +29,11 @@ app.use('/api/staff',       require('./routes/staff'));
 app.use('/api/dashboard',   require('./routes/dashboard'));
 app.use('/api/sales',       require('./routes/sales'));
 
+const pool = require('./db');
+// Mark finished sales as completed now, and then every 10 minutes
+const archive = () => pool.query('CALL complete_past_sales()').catch(e => console.error('Complete failed:', e.message));
+archive();
+setInterval(archive, 10 * 60 * 1000);
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Photo Studios app running at http://localhost:${PORT}`));
