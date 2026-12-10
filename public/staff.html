@@ -119,8 +119,8 @@
           await api('/api/staff/' + id, 'PUT', data);
           showMessage('Staff member updated');
         } else {
-          await api('/api/staff', 'POST', data);
-          showMessage('Staff member added');
+          const s = await api('/api/staff', 'POST', data);
+          showMessage(`Staff member added. Login: ${s.username} / ${s.password}`);
         }
         resetForm();
         loadStaff();
