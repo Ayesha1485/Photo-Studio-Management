@@ -30,7 +30,7 @@ async function getDefaults(serviceId) {
 }
 
 const SALE_SELECT = `
-  SELECT s.sale_id, s.sale_type, s.sale_date, s.price,
+  SELECT s.sale_id, s.sale_type, s.sale_date, s.price, s.status,
          c.customer_id, c.name AS customer_name, sv.service_id, sv.name AS service,
          b.outdoor, b.time_of_day, b.event_date, b.venue
   FROM sale s
@@ -57,6 +57,8 @@ router.get('/', async (req, res) => {
   try {
     const search = (req.query.search || '').trim();
     const type = req.query.type || '';
+    // Sales page shows active sales; Sales History asks for completed ones
+    const status = req.query.status === 'completed' ? 'completed' : 'active';
     const { rows } = await pool.query(`
       SELECT x.*,
         (SELECT COUNT(*) FROM sale_staff     WHERE sale_id = x.sale_id)::int AS staff_count,
@@ -65,7 +67,8 @@ router.get('/', async (req, res) => {
       FROM (${SALE_SELECT}) x
       WHERE ($1 = '' OR x.customer_name ILIKE $2 OR x.service ILIKE $2 OR x.sale_id::text = $1)
         AND ($3 = '' OR x.sale_type = $3)
-      ORDER BY x.sale_id DESC`, [search, `%${search}%`, type]);
+        AND x.status = $4
+      ORDER BY x.sale_id DESC`, [search, `%${search}%`, type, status]);
     res.json(rows);
   } catch (err) { fail(res, err); }
 });
@@ -146,6 +149,16 @@ router.put('/:id', async (req, res) => {
     await client.query('ROLLBACK');
     fail(res, err);
   } finally { client.release(); }
+});
+
+// COMPLETE: move a sale to Sales History
+router.put('/:id/complete', async (req, res) => {
+  try {
+    const r = await pool.query("UPDATE sale SET status = 'completed' WHERE sale_id = $1",
+      [parseInt(req.params.id)]);
+    if (r.rowCount === 0) return res.status(404).json({ error: 'Sale not found' });
+    res.json({ ok: true });
+  } catch (err) { fail(res, err); }
 });
 
 // DELETE: sale (its booking, pictures and assignments are removed by ON DELETE CASCADE)
