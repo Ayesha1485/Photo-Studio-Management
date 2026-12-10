@@ -31,20 +31,41 @@ router.get('/', async (req, res) => {
   }
 });
 
-// CREATE: add a staff member
+// CREATE: add a staff member, and make their login at the same time
 // POST /api/staff   body: { name, email, number, staff_type, department_id }
+// Username = first name in small letters, password = first name + 123
 router.post('/', async (req, res) => {
+  const client = await pool.connect();   // one connection, so both inserts save together
   try {
     const { name, email, number, staff_type, department_id } = req.body;
-    const result = await pool.query(
+    await client.query('BEGIN');
+    const result = await client.query(
       `INSERT INTO staff (name, email, number, staff_type, department_id)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
       [name, email || null, number, staff_type, department_id]
     );
-    res.status(201).json(result.rows[0]);
+
+    const first = name.trim().split(/\s+/)[0].toLowerCase();
+    // If the username is taken, try first name + 2, 3, ...
+    let username = first;
+    for (let n = 2; (await client.query('SELECT 1 FROM staff_login WHERE username = $1', [username])).rowCount > 0; n++) {
+      username = first + n;
+    }
+    const password = first + '123';
+    await client.query(
+      `INSERT INTO staff_login (staff_id, username, password_hash)
+       VALUES ($1, $2, crypt($3, gen_salt('bf')))`,
+      [result.rows[0].staff_id, username, password]
+    );
+
+    await client.query('COMMIT');
+    res.status(201).json({ ...result.rows[0], username, password });
   } catch (err) {
+    await client.query('ROLLBACK');      // if anything fails, nothing is saved
     res.status(400).json({ error: friendlyError(err) });
+  } finally {
+    client.release();
   }
 });
 
