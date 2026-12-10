@@ -38,7 +38,9 @@ CREATE TABLE sale (
     sale_type   VARCHAR(10) NOT NULL
                 CHECK (sale_type IN ('walk-in', 'booking')),
     sale_date   DATE NOT NULL DEFAULT CURRENT_DATE,
-    price       NUMERIC(10,2) NOT NULL CHECK (price >= 0)
+    price       NUMERIC(10,2) NOT NULL CHECK (price >= 0),
+    status      VARCHAR(10) NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed'))
 );
 
 CREATE TABLE booking (
@@ -218,6 +220,18 @@ BEGIN
 END;
 $$;
 
+-- Procedure 5: mark sales as completed once their date has passed
+-- (booking: event date, walk-in: sale date). server.js calls this.
+CREATE OR REPLACE PROCEDURE complete_past_sales()
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE sale s SET status = 'completed'
+    WHERE s.status = 'active'
+      AND COALESCE((SELECT b.event_date FROM booking b WHERE b.sale_id = s.sale_id),
+                   s.sale_date) < CURRENT_DATE;
+END;
+$$;
+
 -- Function: equipment that is free on a given date and time of day
 -- Use: SELECT * FROM free_equipment('2026-12-12', 'evening');
 CREATE OR REPLACE FUNCTION free_equipment(p_date DATE, p_time VARCHAR)
@@ -242,7 +256,7 @@ FROM sale s
 JOIN booking  b  ON b.sale_id     = s.sale_id
 JOIN customer c  ON c.customer_id = s.customer_id
 JOIN service  sv ON sv.service_id = s.service_id
-WHERE b.event_date = CURRENT_DATE;
+WHERE b.event_date = CURRENT_DATE AND s.status = 'active';
 
 -- View 2: every sale with customer and service details (for customer history)
 -- Use: SELECT * FROM v_customer_sales WHERE customer_id = 1;
@@ -269,7 +283,7 @@ FROM sale s
 JOIN booking  b  ON b.sale_id     = s.sale_id
 JOIN customer c  ON c.customer_id = s.customer_id
 JOIN service  sv ON sv.service_id = s.service_id
-WHERE b.event_date >= CURRENT_DATE
+WHERE b.event_date >= CURRENT_DATE AND s.status = 'active'
 ORDER BY b.event_date, b.time_of_day;
 
 -- SAMPLE DATA
