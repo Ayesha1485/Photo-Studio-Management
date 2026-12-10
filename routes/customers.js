@@ -7,6 +7,7 @@ const router = express.Router();
 // Turns database error codes into simple messages for the user
 function friendlyError(err) {
   if (err.code === '23505') return 'This email is already used by another customer.';
+  if (err.code === '23001') return 'This customer has sales, so they cannot be deleted.';
   return err.message;
 }
 
