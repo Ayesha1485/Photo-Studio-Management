@@ -38,9 +38,7 @@ CREATE TABLE sale (
     sale_type   VARCHAR(10) NOT NULL
                 CHECK (sale_type IN ('walk-in', 'booking')),
     sale_date   DATE NOT NULL DEFAULT CURRENT_DATE,
-    price       NUMERIC(10,2) NOT NULL CHECK (price >= 0),
-    status      VARCHAR(10) NOT NULL DEFAULT 'active'
-                CHECK (status IN ('active', 'completed'))
+    price       NUMERIC(10,2) NOT NULL CHECK (price >= 0)
 );
 
 CREATE TABLE booking (
@@ -70,29 +68,6 @@ CREATE TABLE sale_equipment (
     PRIMARY KEY (sale_id, equipment_id)
 );
 
-CREATE TABLE service_default_staff (
-    service_id INT REFERENCES service(service_id) ON DELETE CASCADE,
-    staff_id   INT REFERENCES staff(staff_id)     ON DELETE CASCADE,
-    PRIMARY KEY (service_id, staff_id)
-);
-
-CREATE TABLE service_default_equipment (
-    service_id   INT REFERENCES service(service_id)     ON DELETE CASCADE,
-    equipment_id INT REFERENCES equipment(equipment_id) ON DELETE CASCADE,
-    PRIMARY KEY (service_id, equipment_id)
-);
-
-CREATE TABLE staff_login (
-    staff_id      INT PRIMARY KEY REFERENCES staff(staff_id) ON DELETE CASCADE,
-    username      VARCHAR(50) NOT NULL UNIQUE,
-    password_hash TEXT        NOT NULL
-);
-
-CREATE TABLE admin_login (
-    admin_id      SERIAL PRIMARY KEY,
-    username      VARCHAR(50) NOT NULL UNIQUE,
-    password_hash TEXT        NOT NULL
-);
 -- Trigger 1: a booking row is only allowed for a sale whose type is 'booking'
 -- (business rule 2: a walk-in sale has no booking record)
 CREATE OR REPLACE FUNCTION check_booking_sale_type()
@@ -220,18 +195,6 @@ BEGIN
 END;
 $$;
 
--- Procedure 5: mark sales as completed once their date has passed
--- (booking: event date, walk-in: sale date). server.js calls this.
-CREATE OR REPLACE PROCEDURE complete_past_sales()
-LANGUAGE plpgsql AS $$
-BEGIN
-    UPDATE sale s SET status = 'completed'
-    WHERE s.status = 'active'
-      AND COALESCE((SELECT b.event_date FROM booking b WHERE b.sale_id = s.sale_id),
-                   s.sale_date) < CURRENT_DATE;
-END;
-$$;
-
 -- Function: equipment that is free on a given date and time of day
 -- Use: SELECT * FROM free_equipment('2026-12-12', 'evening');
 CREATE OR REPLACE FUNCTION free_equipment(p_date DATE, p_time VARCHAR)
@@ -256,7 +219,7 @@ FROM sale s
 JOIN booking  b  ON b.sale_id     = s.sale_id
 JOIN customer c  ON c.customer_id = s.customer_id
 JOIN service  sv ON sv.service_id = s.service_id
-WHERE b.event_date = CURRENT_DATE AND s.status = 'active';
+WHERE b.event_date = CURRENT_DATE;
 
 -- View 2: every sale with customer and service details (for customer history)
 -- Use: SELECT * FROM v_customer_sales WHERE customer_id = 1;
@@ -283,7 +246,7 @@ FROM sale s
 JOIN booking  b  ON b.sale_id     = s.sale_id
 JOIN customer c  ON c.customer_id = s.customer_id
 JOIN service  sv ON sv.service_id = s.service_id
-WHERE b.event_date >= CURRENT_DATE AND s.status = 'active'
+WHERE b.event_date >= CURRENT_DATE
 ORDER BY b.event_date, b.time_of_day;
 
 -- SAMPLE DATA
@@ -334,37 +297,6 @@ INSERT INTO equipment (equipment_name) VALUES
 ('Tripod'),
 ('Photo Printer');
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
--- (staff_id, username, password).
-INSERT INTO staff_login (staff_id, username, password_hash) VALUES
-(1, 'naeem',  crypt('naeem123',  gen_salt('bf'))),
-(2, 'asad',   crypt('asad123',   gen_salt('bf'))),
-(3, 'zain',   crypt('zain123',   gen_salt('bf'))),
-(4, 'rabia',  crypt('rabia123',  gen_salt('bf'))),
-(5, 'imran',  crypt('imran123',  gen_salt('bf'))),
-(6, 'faraz',  crypt('faraz123',  gen_salt('bf'))),
-(7, 'danish', crypt('danish123', gen_salt('bf')))
-ON CONFLICT (staff_id) DO UPDATE
-  SET username = EXCLUDED.username, password_hash = EXCLUDED.password_hash;
-
--- service ids: 1 Wedding, 2 Birthday, 3 Graduation, 4 Portfolio, 5 Family, 6 Instant Portrait,
---              7 ID Photo, 8 Photo Printing, 9 Photo Restoration
-INSERT INTO service_default_staff (service_id, staff_id) VALUES
-(1,1),(1,3),(2,2),(3,2),(4,1),(5,2),(6,5),(7,5),(8,5),(9,4)
-ON CONFLICT DO NOTHING;
-
--- equipment ids: 1 Canon R6, 2 Nikon D850, 3 Sony A7 III, 4 DJI Drone, 5 Softbox, 6 Ring Light,
---                7 Tripod, 8 Photo Printer
-INSERT INTO service_default_equipment (service_id, equipment_id) VALUES
-(1,1),(1,4),(1,5),(2,2),(3,3),(3,7),(4,1),(4,5),(5,2),(5,5),(6,6),(7,6),(8,8)
-ON CONFLICT DO NOTHING;
-
--- Choose the admin username and password here:
-INSERT INTO admin_login (username, password_hash)
-VALUES ('admin', crypt('admin123', gen_salt('bf')))
-ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash;
-
 -- Walk-in sales
 CALL create_walkin_sale(4, 7, 500,  NULL);   -- 1: ID photo
 CALL create_walkin_sale(6, 6, 800,  NULL);   -- 2: instant portrait
@@ -414,3 +346,101 @@ INSERT INTO picture (sale_id, image_location) VALUES
 (2, 'D:/Studios/2026/walkin/sale2_portrait.jpg'),
 (4, 'D:/Studios/2026/restoration/sale4_before.jpg'),
 (4, 'D:/Studios/2026/restoration/sale4_after.jpg');
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS staff_login (
+    staff_id      INT PRIMARY KEY REFERENCES staff(staff_id) ON DELETE CASCADE,
+    username      VARCHAR(50) NOT NULL UNIQUE,
+    password_hash TEXT        NOT NULL
+);
+
+-- (staff_id, username, password). Edit the passwords here to whatever you want.
+INSERT INTO staff_login (staff_id, username, password_hash) VALUES
+(1, 'naeem',  crypt('naeem123',  gen_salt('bf'))),
+(2, 'asad',   crypt('asad123',   gen_salt('bf'))),
+(3, 'zain',   crypt('zain123',   gen_salt('bf'))),
+(4, 'rabia',  crypt('rabia123',  gen_salt('bf'))),
+(5, 'imran',  crypt('imran123',  gen_salt('bf'))),
+(6, 'faraz',  crypt('faraz123',  gen_salt('bf'))),
+(7, 'danish', crypt('danish123', gen_salt('bf')))
+ON CONFLICT (staff_id) DO UPDATE
+  SET username = EXCLUDED.username, password_hash = EXCLUDED.password_hash;
+
+-- DEFAULT STAFF AND EQUIPMENT PER SERVICE.
+
+CREATE TABLE IF NOT EXISTS service_default_staff (
+    service_id INT REFERENCES service(service_id) ON DELETE CASCADE,
+    staff_id   INT REFERENCES staff(staff_id)     ON DELETE CASCADE,
+    PRIMARY KEY (service_id, staff_id)
+);
+
+CREATE TABLE IF NOT EXISTS service_default_equipment (
+    service_id   INT REFERENCES service(service_id)     ON DELETE CASCADE,
+    equipment_id INT REFERENCES equipment(equipment_id) ON DELETE CASCADE,
+    PRIMARY KEY (service_id, equipment_id)
+);
+
+-- service ids: 1 Wedding, 2 Birthday, 3 Graduation, 4 Portfolio, 5 Family, 6 Instant Portrait,
+--              7 ID Photo, 8 Photo Printing, 9 Photo Restoration
+INSERT INTO service_default_staff (service_id, staff_id) VALUES
+(1,1),(1,3),(2,2),(3,2),(4,1),(5,2),(6,5),(7,5),(8,5),(9,4)
+ON CONFLICT DO NOTHING;
+
+-- equipment ids: 1 Canon R6, 2 Nikon D850, 3 Sony A7 III, 4 DJI Drone, 5 Softbox, 6 Ring Light,
+--                7 Tripod, 8 Photo Printer
+INSERT INTO service_default_equipment (service_id, equipment_id) VALUES
+(1,1),(1,4),(1,5),(2,2),(3,3),(3,7),(4,1),(4,5),(5,2),(5,5),(6,6),(7,6),(8,8)
+ON CONFLICT DO NOTHING;
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS admin_login (
+    admin_id      SERIAL PRIMARY KEY,
+    username      VARCHAR(50) NOT NULL UNIQUE,
+    password_hash TEXT        NOT NULL
+);
+
+-- Choose the admin username and password here:
+INSERT INTO admin_login (username, password_hash)
+VALUES ('admin', crypt('admin123', gen_salt('bf')))
+ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash;
+
+ALTER TABLE sale ADD COLUMN IF NOT EXISTS status VARCHAR(10) NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active', 'completed'));
+
+-- 2. The sales history: all completed sales
+CREATE OR REPLACE VIEW v_sales_history AS
+SELECT s.sale_id, c.name AS customer_name, sv.name AS service, s.sale_type,
+       COALESCE(b.event_date, s.sale_date) AS job_date, s.price
+FROM sale s
+JOIN customer c  ON c.customer_id = s.customer_id
+JOIN service  sv ON sv.service_id = s.service_id
+LEFT JOIN booking b ON b.sale_id  = s.sale_id
+WHERE s.status = 'completed'
+ORDER BY job_date DESC, s.sale_id DESC;
+
+-- 3. Mark as completed every active sale whose date has passed
+--    (a booking's event date, or a walk-in's sale date).  Use: CALL complete_past_sales();
+CREATE OR REPLACE PROCEDURE complete_past_sales()
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE sale s SET status = 'completed'
+    WHERE s.status = 'active'
+      AND COALESCE((SELECT b.event_date FROM booking b WHERE b.sale_id = s.sale_id), s.sale_date) < CURRENT_DATE;
+END;
+$$;
+
+-- 4. It also runs by itself whenever a sale is created or its details are edited
+CREATE OR REPLACE FUNCTION auto_complete_past_sales()
+RETURNS TRIGGER AS $$
+BEGIN
+    CALL complete_past_sales();
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_auto_complete ON sale;
+CREATE TRIGGER trg_auto_complete
+AFTER INSERT OR UPDATE OF customer_id, service_id, price ON sale
+FOR EACH STATEMENT EXECUTE FUNCTION auto_complete_past_sales();
